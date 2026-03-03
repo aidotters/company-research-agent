@@ -13,9 +13,9 @@ def edinet_config() -> EDINETConfig:
     """Provide a test EDINET configuration."""
     return EDINETConfig(
         EDINET_API_KEY="test-api-key",
-        base_url="https://api.edinet-fsa.go.jp/api/v2",
-        timeout_list=30,
-        timeout_download=60,
+        EDINET_BASE_URL="https://api.edinet-fsa.go.jp/api/v2",
+        EDINET_TIMEOUT_LIST=30,
+        EDINET_TIMEOUT_DOWNLOAD=60,
     )
 
 

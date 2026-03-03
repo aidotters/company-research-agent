@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Generator
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -19,7 +20,7 @@ class TestLangfuseHandler:
     """Langfuseハンドラーのテスト."""
 
     @pytest.fixture(autouse=True)
-    def setup(self) -> None:
+    def setup(self) -> Generator[None, None, None]:
         """各テスト前にキャッシュをクリア."""
         clear_handler_cache()
         yield

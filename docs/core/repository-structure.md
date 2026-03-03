@@ -75,7 +75,8 @@ cli/
     ├── chat.py              # 対話モードコマンド
     ├── cache.py             # キャッシュ管理コマンド
     ├── ir_fetch.py          # IR資料取得コマンド ✅ 実装済
-    └── ir_template.py       # IRテンプレート管理コマンド ✅ 実装済
+    ├── ir_template.py       # IRテンプレート管理コマンド ✅ 実装済
+    └── xbrl.py              # XBRL財務データ抽出コマンド ✅ 実装済
 ```
 
 #### api/
@@ -162,7 +163,8 @@ clients/
 ```
 parsers/
 ├── __init__.py
-├── xbrl_parser.py               # XBRL解析
+├── xbrl_parser.py               # XBRLParser（iXBRL解析） ✅ 実装済
+├── xbrl_taxonomy.py             # 会計基準別要素名マッピング ✅ 実装済
 ├── pdf_parser.py                # PDF解析
 ├── element_mapping.py           # XBRL要素名マッピング
 └── fallback_parser.py           # BeautifulSoup フォールバック
@@ -292,6 +294,7 @@ schemas/
 ├── document_filter.py           # 検索フィルタ ✅ 実装済
 ├── query_schemas.py             # クエリスキーマ ✅ 実装済
 ├── ir_schemas.py                # IRスキーマ ✅ 実装済
+├── xbrl_schemas.py              # XBRLスキーマ ✅ 実装済
 ├── document_schemas.py          # 書類スキーマ
 ├── company_schemas.py           # 企業スキーマ
 ├── financial_schemas.py         # 財務スキーマ
@@ -414,6 +417,7 @@ tests/e2e/
 - `functional-design.md`: 機能設計書
 - `architecture.md`: アーキテクチャ設計書
 - `repository-structure.md`: リポジトリ構造定義書（本ドキュメント）
+- `api-reference.md`: APIリファレンス
 - `development-guidelines.md`: 開発ガイドライン
 - `glossary.md`: 用語集
 
@@ -824,6 +828,6 @@ coverage.xml
 ---
 
 **作成日**: 2026年1月16日
-**更新日**: 2026年1月29日
-**バージョン**: 1.2
-**ステータス**: 実装完了（IR機能追加）
+**更新日**: 2026年3月3日
+**バージョン**: 1.3
+**ステータス**: 実装完了（XBRL財務データ抽出機能追加）

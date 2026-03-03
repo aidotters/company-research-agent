@@ -94,6 +94,7 @@ class TestIRDocument:
         )
         assert doc.published_date == date(2024, 1, 15)
         assert doc.file_path == Path("/data/ir/7203/earnings/doc.pdf")
+        assert doc.summary is not None
         assert doc.summary.overview == "要約"
         assert doc.is_skipped is True
 
