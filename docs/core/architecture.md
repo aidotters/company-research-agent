@@ -136,7 +136,7 @@
 │   ├─ LLMProvider（マルチLLM抽象化）✅ 実装済            │
 │   │   ├─ OpenAI / Google / Anthropic / Ollama         │
 │   ├─ VisionLLMClient（PDF解析用ビジョンLLM）✅ 実装済   │
-│   ├─ XBRLParser（XBRL解析）                             │
+│   ├─ XBRLParser（XBRL財務データ抽出）✅ 実装済            │
 │   ├─ PDFParser（PDF解析）✅ 実装済                      │
 │   ├─ FinancialAnalyzer（財務分析）                       │
 │   ├─ AnalysisWorkflow（LangGraph LLM分析）✅ 実装済    │
@@ -173,6 +173,7 @@
 - 対話モード（chat）: 会話履歴を保持したインタラクティブ分析
 - IR資料取得（ir-fetch）: 企業IRページから資料ダウンロード・要約
 - IRテンプレート（ir-template）: スクレイピングテンプレート管理
+- XBRL解析（xbrl）: XBRLファイルから財務データ（BS/PL）を抽出・表示
 
 ```bash
 # 使用例
@@ -185,6 +186,8 @@ cra chat
 cra cache --stats
 cra ir-fetch --sec-code 72030 --category earnings --since 30
 cra ir-template create --sec-code 72030
+cra xbrl --doc-id S100VWVY
+cra xbrl --file path/to/xbrl.zip
 ```
 
 ```python
@@ -607,11 +610,16 @@ src/company_research_agent/
 │       ├── financial_analysis_node.py # 財務分析
 │       ├── period_comparison_node.py  # 前期比較
 │       └── aggregator_node.py   # 結果統合
+├── parsers/
+│   ├── xbrl_parser.py           # XBRLParser（iXBRL解析） ✅ 実装済
+│   ├── xbrl_taxonomy.py         # AccountingStandard enum、要素名マッピング ✅ 実装済
+│   └── pdf_parser.py            # PDF解析 ✅ 実装済
 ├── schemas/
 │   ├── edinet_schemas.py        # EDINETスキーマ ✅ 実装済
 │   ├── document_filter.py       # 検索フィルタ ✅ 実装済
 │   ├── query_schemas.py         # クエリスキーマ ✅ 実装済
 │   ├── ir_schemas.py            # IRスキーマ ✅ 実装済
+│   ├── xbrl_schemas.py          # XBRLスキーマ ✅ 実装済
 │   └── llm_analysis.py          # 分析結果スキーマ
 ├── services/                    # ビジネスロジック ✅ 実装済
 │   ├── edinet_document_service.py  # EDINET書類検索
@@ -921,6 +929,6 @@ dev = [
 ---
 
 **作成日**: 2026年1月16日
-**更新日**: 2026年1月29日
-**バージョン**: 1.6
-**ステータス**: 実装完了（IR資料取得機能追加）
+**更新日**: 2026年3月3日
+**バージョン**: 1.7
+**ステータス**: 実装完了（XBRL財務データ抽出機能追加）

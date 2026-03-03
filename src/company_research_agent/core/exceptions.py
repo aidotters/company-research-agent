@@ -82,6 +82,26 @@ class PDFParseError(CompanyResearchAgentError):
 
 
 @dataclass
+class XBRLParseError(CompanyResearchAgentError):
+    """Raised when XBRL parsing fails.
+
+    Attributes:
+        message: Error message describing the issue.
+        xbrl_path: Path to the XBRL file that failed to parse.
+        element_name: The XBRL element name that caused the error.
+    """
+
+    message: str
+    xbrl_path: str
+    element_name: str | None = None
+
+    def __str__(self) -> str:
+        if self.element_name:
+            return f"XBRL Parse Error [{self.element_name}] for {self.xbrl_path}: {self.message}"
+        return f"XBRL Parse Error for {self.xbrl_path}: {self.message}"
+
+
+@dataclass
 class GeminiAPIError(CompanyResearchAgentError):
     """Raised when Gemini API call fails.
 

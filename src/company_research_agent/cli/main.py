@@ -16,6 +16,7 @@ from company_research_agent.cli.commands.list import cmd_list
 from company_research_agent.cli.commands.markdown import cmd_markdown
 from company_research_agent.cli.commands.query import cmd_query
 from company_research_agent.cli.commands.search import cmd_search
+from company_research_agent.cli.commands.xbrl import cmd_xbrl
 
 if TYPE_CHECKING:
     pass
@@ -85,6 +86,7 @@ def create_parser() -> argparse.ArgumentParser:
     _create_cache_parser(subparsers)
     _create_ir_fetch_parser(subparsers)
     _create_ir_template_parser(subparsers)
+    _create_xbrl_parser(subparsers)
 
     return parser
 
@@ -271,6 +273,24 @@ def _create_ir_template_parser(subparsers: argparse._SubParsersAction) -> None: 
     )
 
 
+def _create_xbrl_parser(subparsers: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+    """xbrlサブコマンドを定義."""
+    xbrl_parser = subparsers.add_parser("xbrl", help="XBRL財務データ抽出")
+    xbrl_source = xbrl_parser.add_mutually_exclusive_group()
+    xbrl_source.add_argument("--doc-id", "-d", type=str, help="書類ID (キャッシュから検索)")
+    xbrl_source.add_argument(
+        "--file", "-f", type=str, help="XBRLファイルパス (ZIP or ディレクトリ)"
+    )
+    xbrl_parser.add_argument(
+        "--unit",
+        "-u",
+        type=str,
+        choices=["auto", "yen", "man", "oku", "hyakuman"],
+        default="auto",
+        help="表示単位 (auto=自動, yen=円, man=万円, oku=億円, hyakuman=百万円) (default: auto)",
+    )
+
+
 async def run(args: argparse.Namespace) -> int:
     """コマンドをディスパッチして実行.
 
@@ -295,10 +315,12 @@ async def run(args: argparse.Namespace) -> int:
         return await cmd_ir_fetch(args)
     elif args.command == "ir-template":
         return await cmd_ir_template(args)
+    elif args.command == "xbrl":
+        return await cmd_xbrl(args)
     else:
         print("使用方法: cra <command> [options]")
         print("  commands: search, list, download, markdown, query, chat,")
-        print("            cache, ir-fetch, ir-template")
+        print("            cache, ir-fetch, ir-template, xbrl")
         print("  詳細は --help を参照してください")
         return 1
 

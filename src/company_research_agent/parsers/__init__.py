@@ -10,12 +10,18 @@ from company_research_agent.parsers.pdf_parser import (
     PDFInfo,
     PDFParser,
 )
+from company_research_agent.parsers.xbrl_parser import XBRLParser
+from company_research_agent.parsers.xbrl_taxonomy import (
+    AccountingStandard,
+)
 
 __all__ = [
+    "AccountingStandard",
     "AccuracyBenchmark",
     "BenchmarkItem",
     "BenchmarkResult",
     "PDFInfo",
     "PDFParser",
     "ParsedPDFContent",
+    "XBRLParser",
 ]

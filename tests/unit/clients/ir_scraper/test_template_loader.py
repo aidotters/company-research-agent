@@ -203,6 +203,7 @@ class TestTemplateLoader:
             html = '<a href="report.pdf">年次報告書</a>'
             soup = BeautifulSoup(html, "html.parser")
             element = soup.find("a")
+            assert element is not None
 
             doc = loader._extract_document_from_element(
                 element=element,
@@ -224,6 +225,7 @@ class TestTemplateLoader:
             html = '<a href="page.html">ページ</a>'
             soup = BeautifulSoup(html, "html.parser")
             element = soup.find("a")
+            assert element is not None
 
             doc = loader._extract_document_from_element(
                 element=element,
@@ -242,6 +244,7 @@ class TestTemplateLoader:
             html = '<a href="2024_q1.pdf">Q1レポート</a>'
             soup = BeautifulSoup(html, "html.parser")
             element = soup.find("a")
+            assert element is not None
 
             # マッチするパターン
             doc = loader._extract_document_from_element(

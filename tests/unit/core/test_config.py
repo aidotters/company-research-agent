@@ -16,9 +16,9 @@ class TestEDINETConfig:
         """EDINETConfig should accept direct parameter values."""
         config = EDINETConfig(
             EDINET_API_KEY="test-key-123",
-            base_url="https://test.api.example.com",
-            timeout_list=60,
-            timeout_download=120,
+            EDINET_BASE_URL="https://test.api.example.com",
+            EDINET_TIMEOUT_LIST=60,
+            EDINET_TIMEOUT_DOWNLOAD=120,
         )
         assert config.api_key == "test-key-123"
         assert config.base_url == "https://test.api.example.com"
@@ -62,8 +62,8 @@ class TestEDINETConfig:
         """Timeout values should be positive integers."""
         config = EDINETConfig(
             EDINET_API_KEY="test-key",
-            timeout_list=1,
-            timeout_download=1,
+            EDINET_TIMEOUT_LIST=1,
+            EDINET_TIMEOUT_DOWNLOAD=1,
         )
         assert config.timeout_list == 1
         assert config.timeout_download == 1
@@ -72,7 +72,7 @@ class TestEDINETConfig:
         """base_url should be customizable for testing or staging."""
         config = EDINETConfig(
             EDINET_API_KEY="test-key",
-            base_url="http://localhost:8080/api/v2",
+            EDINET_BASE_URL="http://localhost:8080/api/v2",
         )
         assert config.base_url == "http://localhost:8080/api/v2"
 

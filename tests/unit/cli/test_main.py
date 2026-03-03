@@ -41,6 +41,7 @@ class TestCreateParser:
             "cache",
             "ir-fetch",
             "ir-template",
+            "xbrl",
         }
         assert set(subparsers_action.choices.keys()) == expected_commands
 
