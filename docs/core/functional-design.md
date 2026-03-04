@@ -68,10 +68,10 @@ graph TB
 
 | 分類 | 技術 | 選定理由 |
 |------|------|----------|
-| 言語 | Python 3.11+ | データ分析エコシステム、型ヒント完備 |
+| 言語 | Python 3.12+ | データ分析エコシステム、型ヒント完備 |
 | Webフレームワーク | FastAPI | 高速、型安全、OpenAPI自動生成 |
 | PDF解析 | pdfplumber + pymupdf4llm + YOMITOKU | 段階的解析（コスト効率重視） |
-| XBRL解析 | edinet-xbrl + BeautifulSoup/lxml | 基本対応 + フォールバック |
+| XBRL解析 | BeautifulSoup + lxml | iXBRL直接解析（edinet-xbrlは不使用） |
 | データベース | PostgreSQL 15+ | 安定性、pgvector対応 |
 | ベクトル検索 | pgvector | PostgreSQLネイティブ対応 |
 | 簡易UI | Streamlit | 高速プロトタイピング |
@@ -752,52 +752,38 @@ from decimal import Decimal
 from pathlib import Path
 import pandas as pd
 
-@dataclass
-class ParsedFinancialData:
-    """解析された財務データ"""
-    company_info: dict                   # 企業情報
-    balance_sheet: pd.DataFrame          # 貸借対照表
-    income_statement: pd.DataFrame       # 損益計算書
-    cash_flow_statement: pd.DataFrame    # キャッシュフロー計算書
-    metadata: dict                       # メタデータ（期間、連結/単体等）
+class XBRLParser:
+    """XBRL/iXBRL解析パーサー.
 
-@dataclass
-class XBRLParseOptions:
-    """XBRL解析オプション"""
-    consolidation_type: str = "consolidated"  # "consolidated" or "non_consolidated"
-    include_prior_period: bool = True    # 前期データを含む
-    normalize_unit: bool = True          # 金額を円単位に正規化
-
-class XBRLParserProtocol(Protocol):
-    """XBRL解析プロトコル"""
+    EDINETからダウンロードしたXBRL ZIPファイルを解析し、
+    財務三表（BS/PL/CF）の主要項目を抽出する。
+    """
 
     def parse(
         self,
         xbrl_path: Path,
-        options: XBRLParseOptions | None = None
-    ) -> ParsedFinancialData:
-        """XBRLファイルを解析する"""
-        ...
+        doc_id: str = ""
+    ) -> XBRLParseResult:
+        """XBRLファイルを解析し、財務データを返す.
 
-    def extract_element(
-        self,
-        xbrl_path: Path,
-        element_names: list[str],
-        context_pattern: str | None = None
-    ) -> Decimal | None:
-        """特定の要素を抽出する（フォールバック対応）"""
+        Args:
+            xbrl_path: XBRL ZIPファイルまたは展開済みディレクトリのパス.
+            doc_id: EDINET書類ID.
+
+        Returns:
+            XBRLParseResult: 財務三表データ（BS/PL/CF）を含む解析結果.
+        """
         ...
 ```
 
 **依存関係**:
-- `edinet-xbrl`: 基本的なXBRL解析
-- `beautifulsoup4` + `lxml`: フォールバック解析
+- `beautifulsoup4` + `lxml`: iXBRL直接解析
 - `pandas`: データフレーム変換
 
 **実装戦略**:
-1. まず`edinet-xbrl`で解析を試行
-2. 失敗または不足データがある場合、`BeautifulSoup + lxml`でフォールバック
-3. 複数の要素名候補を順番に試行
+1. `BeautifulSoup + lxml` でiXBRLを直接解析
+2. `xbrl_taxonomy.py` の会計基準別要素名マッピングで複数の要素名候補を順番に試行
+3. edinet-xbrlライブラリは不使用
 
 ### PDFParser（PDF解析）
 
@@ -1043,10 +1029,7 @@ sequenceDiagram
     Client-->>User: xbrl_path
 
     User->>Parser: parse(xbrl_path)
-    Parser->>Parser: edinet-xbrlで解析
-    alt 解析失敗または不足
-        Parser->>Parser: BeautifulSoup+lxmlでフォールバック
-    end
+    Parser->>Parser: BeautifulSoup+lxmlでiXBRL解析
     Parser-->>User: ParsedFinancialData
 
     User->>Analyzer: calculate_indicators(data)
@@ -1060,7 +1043,7 @@ sequenceDiagram
 1. ユーザーがフィルタ条件を指定して書類を検索
 2. EDINET APIから書類一覧を取得
 3. 目的の書類のXBRLファイルをダウンロード
-4. XBRLParserで財務データを解析（edinet-xbrl優先、フォールバックあり）
+4. XBRLParserで財務データを解析（BeautifulSoup+lxmlによるiXBRL直接解析）
 5. FinancialAnalyzerで財務指標を計算
 6. 結果をデータベースに保存
 
@@ -1931,6 +1914,6 @@ class IRSummary:
 ---
 
 **作成日**: 2026年1月16日
-**更新日**: 2026年1月29日
-**バージョン**: 1.6
-**ステータス**: 実装完了（IR資料取得機能追加）
+**更新日**: 2026年3月4日
+**バージョン**: 1.7
+**ステータス**: 実装完了（XBRL解析機能・フェーズ4実装完了）

@@ -12,6 +12,8 @@ from bs4 import BeautifulSoup, Tag
 
 from company_research_agent.core.exceptions import XBRLParseError
 from company_research_agent.parsers.xbrl_taxonomy import (
+    ELEMENT_NAME_LABELS,
+    FALLBACK_ELEMENT_LABELS,
     IFRS_NAMESPACE_KEYWORDS,
     AccountingStandard,
     get_elements_for_standard,
@@ -30,7 +32,7 @@ class XBRLParser:
     """XBRL/iXBRL解析パーサー.
 
     EDINETからダウンロードしたXBRL ZIPファイルを解析し、
-    財務三表（BS/PL）の主要項目を抽出する。
+    財務三表（BS/PL/CF）の主要項目を抽出する。
 
     Example:
         parser = XBRLParser()
@@ -225,14 +227,14 @@ class XBRLParser:
         statements: list[FinancialStatementData] = []
 
         for fiscal_year in ["CurrentYear", "Prior1Year"]:
-            for stmt_type in ["bs", "pl"]:
+            for stmt_type in ["bs", "pl", "cf"]:
                 stmt = self._build_statement(all_facts, stmt_type, fiscal_year, standard, warnings)
                 if stmt and any(item.value is not None for item in stmt.items):
                     statements.append(stmt)
 
         if not statements:
             raise XBRLParseError(
-                message="BS/PLの主要項目を抽出できません",
+                message="BS/PL/CFの主要項目を抽出できません",
                 xbrl_path=xbrl_path_str,
             )
 
@@ -317,7 +319,7 @@ class XBRLParser:
 
         Args:
             all_facts: 全ファクトリスト.
-            statement_type: "bs" or "pl".
+            statement_type: "bs", "pl", or "cf".
             fiscal_year: "CurrentYear" or "Prior1Year".
             standard: 会計基準.
             warnings: 警告リスト（追記される）.
@@ -393,8 +395,9 @@ class XBRLParser:
 
                 value = self._parse_numeric_value(fact)
                 if value is not None:
+                    display_label = ELEMENT_NAME_LABELS.get(element_name, label)
                     return FinancialItem(
-                        label=label,
+                        label=display_label,
                         key=key,
                         value=value,
                         element_name=element_name,
@@ -404,8 +407,10 @@ class XBRLParser:
         if standard == AccountingStandard.IFRS:
             fallback = self._find_ifrs_fallback(all_facts, key, context_pattern)
             if fallback is not None:
+                local_name = fallback[1].split(":")[-1] if ":" in fallback[1] else fallback[1]
+                fallback_label = FALLBACK_ELEMENT_LABELS.get(local_name, label)
                 return FinancialItem(
-                    label=label,
+                    label=fallback_label,
                     key=key,
                     value=fallback[0],
                     element_name=fallback[1],
@@ -436,21 +441,43 @@ class XBRLParser:
             (value, element_name) のタプル。見つからない場合はNone.
         """
         # IFRS企業固有要素のパターン（企業拡張タクソノミ）
-        fallback_patterns: dict[str, list[str]] = {
-            "revenue": ["TotalNetRevenues", "SalesRevenues", "OperatingRevenue"],
-            "operating_income": ["OperatingProfitLoss", "OperatingIncome"],
-            "net_income": ["ProfitLossAttributableToOwnersOfParent"],
+        # 各パターンは要素名の末尾（IFRS接尾辞の直前）に一致する必要がある
+        # 例: "RevenueIFRS" の末尾が "RevenueIFRS" にマッチ
+        fallback_patterns: dict[str, list[re.Pattern[str]]] = {
+            "revenue": [
+                re.compile(r"SalesAndFinancialServicesRevenueIFRS$"),
+                re.compile(r"TotalNetRevenuesIFRS$"),
+                re.compile(r"SalesRevenuesIFRS$"),
+                re.compile(r"OperatingRevenuesIFRS$"),
+                re.compile(r"NetSalesIFRS$"),
+            ],
+            "operating_income": [
+                re.compile(r"OperatingProfitLossIFRS$"),
+                re.compile(r"OperatingIncomeIFRS$"),
+            ],
+            "net_income": [
+                re.compile(r"ProfitLossAttributableToOwnersOfParentIFRS$"),
+            ],
+            "operating_cf": [
+                re.compile(r"CashFlowsFromUsedInOperatingActivitiesIFRS$"),
+            ],
+            "investing_cf": [
+                re.compile(r"CashFlowsFromUsedInInvestingActivitiesIFRS$"),
+            ],
+            "financing_cf": [
+                re.compile(r"CashFlowsFromUsedInFinancingActivitiesIFRS$"),
+            ],
         }
 
-        patterns = fallback_patterns.get(key, [])
-        for pattern in patterns:
+        regex_patterns = fallback_patterns.get(key, [])
+        for pattern in regex_patterns:
             for fact in all_facts:
                 name = fact["name"]
                 ctx = fact["contextref"]
 
-                if pattern not in name:
-                    continue
-                if "IFRS" not in name:
+                # コロン以降の要素名部分でマッチ
+                local_name = name.split(":")[-1] if ":" in name else name
+                if not pattern.search(local_name):
                     continue
                 if context_pattern not in ctx:
                     continue

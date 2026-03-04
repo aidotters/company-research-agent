@@ -18,7 +18,8 @@ company-research-agent/
 ├── tests/                        # テストコード
 │   ├── unit/                     # ユニットテスト
 │   ├── integration/              # 統合テスト
-│   └── e2e/                      # E2Eテスト
+│   ├── e2e/                      # E2Eテスト
+│   └── performance/              # パフォーマンステスト
 ├── docs/                         # プロジェクトドキュメント
 │   ├── ideas/                    # アイデアメモ
 │   └── research/                 # 技術調査レポート
@@ -115,8 +116,9 @@ api/
 
 **配置ファイル**:
 - `edinet_client.py`: EDINET API クライアント
-- `gemini_client.py`: Gemini API クライアント
-- `base_client.py`: 共通クライアント基底クラス
+- `edinet_code_list_client.py`: 企業コード検索クライアント（rapidfuzz）
+- `vision_client.py`: VisionLLMClient（PDF解析用）
+- `gemini_client.py`: Gemini API クライアント（画像解析等）
 
 **命名規則**:
 - ファイル名: `{サービス名}_client.py`
@@ -130,16 +132,17 @@ api/
 ```
 clients/
 ├── __init__.py
-├── base_client.py               # 基底クライアント
 ├── edinet_client.py             # EDINET APIクライアント ✅ 実装済
 ├── edinet_code_list_client.py   # 企業検索（rapidfuzz） ✅ 実装済
 ├── vision_client.py             # VisionLLMClient（PDF解析用） ✅ 実装済
+├── gemini_client.py             # Gemini APIクライアント（画像解析等） ✅ 実装済
 └── ir_scraper/                  # IRスクレイピング ✅ 実装済
     ├── __init__.py
     ├── base.py                  # BaseIRScraper（Playwright基盤）
     ├── template_loader.py       # TemplateLoader（YAML読み込み・実行）
     ├── template_generator.py    # IRTemplateGenerator（LLM自動生成）
-    └── llm_explorer.py          # LLMExplorer（LLMベース探索）
+    ├── llm_explorer.py          # LLMExplorer（LLMベース探索）
+    └── templates/               # IRスクレイピングテンプレート定義
 ```
 
 #### parsers/
@@ -147,9 +150,10 @@ clients/
 **役割**: ファイル解析処理（XBRL、PDF）
 
 **配置ファイル**:
-- `xbrl_parser.py`: XBRL解析（edinet-xbrl + BeautifulSoup）
+- `xbrl_parser.py`: iXBRL解析（BeautifulSoup + lxml）
+- `xbrl_taxonomy.py`: 会計基準別XBRL要素名マッピング
 - `pdf_parser.py`: PDF解析（pdfplumber + pymupdf4llm + YOMITOKU）
-- `element_mapping.py`: XBRL要素名マッピング
+- `accuracy_benchmark.py`: PDF解析精度ベンチマーク
 
 **命名規則**:
 - ファイル名: `{対象形式}_parser.py`
@@ -165,9 +169,8 @@ parsers/
 ├── __init__.py
 ├── xbrl_parser.py               # XBRLParser（iXBRL解析） ✅ 実装済
 ├── xbrl_taxonomy.py             # 会計基準別要素名マッピング ✅ 実装済
-├── pdf_parser.py                # PDF解析
-├── element_mapping.py           # XBRL要素名マッピング
-└── fallback_parser.py           # BeautifulSoup フォールバック
+├── pdf_parser.py                # PDF解析 ✅ 実装済
+└── accuracy_benchmark.py        # PDF解析精度ベンチマーク ✅ 実装済
 ```
 
 #### services/
@@ -175,12 +178,9 @@ parsers/
 **役割**: ビジネスロジックの実装
 
 **配置ファイル**:
-- `edinet_document_service.py`: EDINET書類検索サービス ✅ 実装済
-- `document_service.py`: 書類検索・取得サービス
-- `financial_analyzer.py`: 財務分析サービス
-- `batch_processor.py`: バッチ処理サービス
-- `llm_analyzer.py`: LLM分析サービス
-- `vector_search_service.py`: ベクトル検索サービス
+- `edinet_document_service.py`: EDINET書類検索サービス
+- `local_cache_service.py`: ローカルキャッシュサービス
+- `ir_scraper_service.py`: IR資料取得・要約サービス
 
 **命名規則**:
 - ファイル名: `{機能名}_service.py` または `{機能名}_analyzer.py`
@@ -196,13 +196,7 @@ services/
 ├── __init__.py
 ├── edinet_document_service.py   # EDINET書類検索 ✅ 実装済
 ├── local_cache_service.py       # ローカルキャッシュ ✅ 実装済
-├── ir_scraper_service.py        # IR資料取得・要約 ✅ 実装済
-├── document_service.py          # 書類検索・取得
-├── financial_analyzer.py        # 財務分析
-├── indicator_calculator.py      # 財務指標計算
-├── batch_processor.py           # バッチ処理
-├── llm_analyzer.py              # LLM分析
-└── vector_search_service.py     # ベクトル検索
+└── ir_scraper_service.py        # IR資料取得・要約 ✅ 実装済
 ```
 
 #### repositories/
@@ -271,11 +265,13 @@ models/
 **役割**: Pydanticスキーマ（API入出力、バリデーション）
 
 **配置ファイル**:
-- `edinet_schemas.py`: EDINET APIレスポンススキーマ ✅ 実装済
-- `document_filter.py`: 書類検索フィルタ（dataclass） ✅ 実装済
-- `document_schemas.py`: 書類関連スキーマ
-- `company_schemas.py`: 企業関連スキーマ
-- `financial_schemas.py`: 財務データスキーマ
+- `edinet_schemas.py`: EDINET APIレスポンススキーマ
+- `xbrl_schemas.py`: XBRL解析結果スキーマ
+- `ir_schemas.py`: IR資料スキーマ
+- `cache_schemas.py`: キャッシュスキーマ
+- `llm_analysis.py`: LLM分析結果スキーマ
+- `query_schemas.py`: クエリスキーマ
+- `document_filter.py`: 書類検索フィルタ（dataclass）
 
 **命名規則**:
 - ファイル名: `{リソース名}_schemas.py`
@@ -291,14 +287,12 @@ models/
 schemas/
 ├── __init__.py
 ├── edinet_schemas.py            # EDINETスキーマ ✅ 実装済
-├── document_filter.py           # 検索フィルタ ✅ 実装済
-├── query_schemas.py             # クエリスキーマ ✅ 実装済
-├── ir_schemas.py                # IRスキーマ ✅ 実装済
 ├── xbrl_schemas.py              # XBRLスキーマ ✅ 実装済
-├── document_schemas.py          # 書類スキーマ
-├── company_schemas.py           # 企業スキーマ
-├── financial_schemas.py         # 財務スキーマ
-└── common_schemas.py            # 共通スキーマ
+├── ir_schemas.py                # IRスキーマ ✅ 実装済
+├── cache_schemas.py             # キャッシュスキーマ ✅ 実装済
+├── llm_analysis.py              # LLM分析スキーマ ✅ 実装済
+├── query_schemas.py             # クエリスキーマ ✅ 実装済
+└── document_filter.py           # 検索フィルタ ✅ 実装済
 ```
 
 #### core/
@@ -307,10 +301,13 @@ schemas/
 
 **配置ファイル**:
 - `config.py`: アプリケーション設定
-- `database.py`: データベース接続設定
 - `exceptions.py`: カスタム例外クラス
 - `logging.py`: ロギング設定
 - `types.py`: 型エイリアス定義
+- `doc_type_mapping.py`: EDINET書類種別コードマッピング
+- `download_path.py`: ダウンロードパス解決ユーティリティ
+- `text_utils.py`: テキスト処理ユーティリティ
+- `progress.py`: プログレスバー表示ユーティリティ
 
 **命名規則**:
 - ファイル名: `{機能名}.py`
@@ -323,11 +320,14 @@ schemas/
 ```
 core/
 ├── __init__.py
-├── config.py                    # 設定
-├── database.py                  # DB接続
-├── exceptions.py                # 例外クラス
-├── logging.py                   # ロギング
-└── types.py                     # 型定義
+├── config.py                    # 設定 ✅ 実装済
+├── exceptions.py                # 例外クラス ✅ 実装済
+├── logging.py                   # ロギング ✅ 実装済
+├── types.py                     # 型定義 ✅ 実装済
+├── doc_type_mapping.py          # 書類種別コードマッピング ✅ 実装済
+├── download_path.py             # ダウンロードパス解決 ✅ 実装済
+├── text_utils.py                # テキスト処理 ✅ 実装済
+└── progress.py                  # プログレスバー ✅ 実装済
 ```
 
 ---
@@ -341,10 +341,11 @@ core/
 **構造**:
 ```
 tests/unit/
-├── conftest.py                  # 共通フィクスチャ
 ├── clients/
-│   ├── test_edinet_client.py    # ✅ 実装済
-│   └── ir_scraper/              # ✅ 実装済
+│   ├── test_edinet_client.py          # ✅ 実装済
+│   ├── test_edinet_code_list_client.py # ✅ 実装済
+│   ├── test_gemini_client.py          # ✅ 実装済
+│   └── ir_scraper/                    # ✅ 実装済
 │       ├── test_base.py
 │       ├── test_template_loader.py
 │       ├── test_template_generator.py
@@ -354,29 +355,49 @@ tests/unit/
 │   ├── test_config.py           # ✅ 実装済
 │   ├── test_output.py           # ✅ 実装済
 │   ├── test_rich_output.py      # ✅ 実装済
+│   ├── test_xbrl_format.py      # ✅ 実装済
+│   ├── test_xbrl_command.py     # ✅ 実装済
 │   └── commands/
-│       ├── test_markdown.py     # ✅ 実装済 (実装テスト)
+│       ├── test_markdown.py     # ✅ 実装済
 │       └── test_ir_fetch.py     # ✅ 実装済
 ├── core/
 │   ├── test_config.py           # ✅ 実装済
 │   ├── test_download_path.py    # ✅ 実装済
-│   └── test_exceptions.py       # ✅ 実装済
+│   ├── test_exceptions.py       # ✅ 実装済
+│   ├── test_doc_type_mapping.py # ✅ 実装済
+│   ├── test_progress.py         # ✅ 実装済
+│   └── test_text_utils.py       # ✅ 実装済
+├── llm/
+│   ├── test_types.py            # ✅ 実装済
+│   ├── test_config.py           # ✅ 実装済
+│   ├── test_factory.py          # ✅ 実装済
+│   └── test_providers.py        # ✅ 実装済
+├── observability/
+│   ├── test_config.py           # ✅ 実装済
+│   └── test_handler.py          # ✅ 実装済
 ├── orchestrator/
 │   └── test_query_orchestrator.py  # ✅ 実装済
+├── parsers/
+│   ├── test_xbrl_parser.py      # ✅ 実装済
+│   ├── test_xbrl_taxonomy.py    # ✅ 実装済
+│   ├── test_pdf_parser.py       # ✅ 実装済
+│   └── test_accuracy_benchmark.py # ✅ 実装済
 ├── schemas/
 │   ├── test_edinet_schemas.py   # ✅ 実装済
-│   └── test_ir_schemas.py       # ✅ 実装済
+│   ├── test_ir_schemas.py       # ✅ 実装済
+│   └── test_xbrl_schemas.py     # ✅ 実装済
 ├── services/
 │   ├── test_edinet_document_service.py  # ✅ 実装済
-│   └── test_ir_scraper_service.py  # ✅ 実装済
-├── tools/
-│   ├── test_download_document.py  # ✅ 実装済
-│   └── test_ir_tools.py         # ✅ 実装済
-├── parsers/
-│   ├── test_xbrl_parser.py
-│   └── test_pdf_parser.py
-└── repositories/
-    └── test_company_repository.py
+│   ├── test_local_cache_service.py      # ✅ 実装済
+│   └── test_ir_scraper_service.py       # ✅ 実装済
+└── tools/
+    ├── test_download_document.py    # ✅ 実装済
+    ├── test_ir_tools.py             # ✅ 実装済
+    ├── test_search_company.py       # ✅ 実装済
+    ├── test_search_documents.py     # ✅ 実装済
+    ├── test_summarize_document.py   # ✅ 実装済
+    ├── test_analyze_document.py     # ✅ 実装済
+    └── test_compare_documents.py    # ✅ 実装済
 ```
 
 **命名規則**:
@@ -390,10 +411,9 @@ tests/unit/
 **構造**:
 ```
 tests/integration/
-├── conftest.py                  # DB設定等
-├── test_edinet_api.py           # EDINET API連携
-├── test_xbrl_parsing.py         # XBRL解析フロー
-└── test_database.py             # データベース操作
+├── conftest.py                  # 統合テスト設定
+└── parsers/
+    └── test_pdf_parser_integration.py  # PDF解析統合テスト ✅ 実装済
 ```
 
 #### e2e/
@@ -403,9 +423,17 @@ tests/integration/
 **構造**:
 ```
 tests/e2e/
-├── conftest.py
-├── test_financial_analysis_flow.py  # 財務分析フロー
-└── test_batch_processing.py         # バッチ処理
+└── test_analysis_workflow.py    # 分析ワークフローテスト ✅ 実装済
+```
+
+#### performance/
+
+**役割**: パフォーマンステストの配置
+
+**構造**:
+```
+tests/performance/
+└── test_pdf_parser_performance.py  # PDF解析パフォーマンステスト ✅ 実装済
 ```
 
 ---
@@ -828,6 +856,6 @@ coverage.xml
 ---
 
 **作成日**: 2026年1月16日
-**更新日**: 2026年3月3日
-**バージョン**: 1.3
+**更新日**: 2026年3月4日
+**バージョン**: 1.4
 **ステータス**: 実装完了（XBRL財務データ抽出機能追加）

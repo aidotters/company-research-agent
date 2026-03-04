@@ -42,34 +42,69 @@ src/company_research_agent/
 │   │   ├── chat.py       # 対話モード
 │   │   ├── cache.py      # キャッシュ管理
 │   │   ├── ir_fetch.py   # IR資料取得
-│   │   └── ir_template.py # IRテンプレート管理
+│   │   ├── ir_template.py # IRテンプレート管理
+│   │   └── xbrl.py       # XBRL財務データ表示
 │   ├── config.py  # CLI設定・定数
 │   ├── output.py  # 出力ユーティリティ
 │   └── rich_output.py  # Rich整形出力
 ├── clients/       # 外部APIクライアント
 │   ├── edinet_client.py        # EDINET API
 │   ├── edinet_code_list_client.py # 企業コードリスト
+│   ├── gemini_client.py        # Gemini API（画像解析等）
 │   ├── vision_client.py        # ビジョンLLM
 │   └── ir_scraper/             # IRスクレイピング
 │       ├── base.py             # 基盤クラス (Playwright)
 │       ├── template_loader.py  # YAMLテンプレート
 │       ├── template_generator.py # LLMテンプレート生成
-│       └── llm_explorer.py     # LLM IRページ探索
+│       ├── llm_explorer.py     # LLM IRページ探索
+│       └── templates/          # テンプレート定義 (YAML)
 ├── llm/           # LLMプロバイダー抽象化レイヤー
+│   ├── config.py         # LLM設定
+│   ├── factory.py        # プロバイダーファクトリ
+│   ├── provider.py       # プロバイダーインターフェース
+│   ├── types.py          # 型定義
+│   └── providers/        # 各プロバイダー実装
+│       ├── base.py       # 基底クラス
+│       ├── openai.py     # OpenAI
+│       ├── google.py     # Google Gemini
+│       ├── anthropic.py  # Anthropic
+│       └── ollama.py     # Ollama
 ├── observability/ # オブザーバビリティ (Langfuse統合)
+│   ├── config.py         # Langfuse設定
+│   └── handler.py        # Langfuseハンドラー
 ├── orchestrator/  # 自然言語オーケストレーター
+│   └── query_orchestrator.py # クエリオーケストレーター
 ├── parsers/       # XBRL/PDF解析
+│   ├── xbrl_parser.py       # iXBRL解析 (BeautifulSoup/lxml)
+│   ├── xbrl_taxonomy.py     # 会計基準別要素名マッピング
+│   ├── pdf_parser.py        # PDF解析（3戦略フォールバック）
+│   └── accuracy_benchmark.py # PDF解析精度ベンチマーク
 ├── services/      # ビジネスロジック
 │   ├── edinet_document_service.py # EDINET書類検索
 │   ├── local_cache_service.py     # ローカルキャッシュ
 │   └── ir_scraper_service.py      # IR資料取得・要約
 ├── repositories/  # データアクセス
 ├── models/        # SQLAlchemyモデル
-├── schemas/       # Pydanticスキーマ
+├── schemas/       # Pydantic/dataclassスキーマ
+│   ├── edinet_schemas.py    # EDINET APIスキーマ
+│   ├── xbrl_schemas.py      # XBRL解析結果スキーマ
+│   ├── ir_schemas.py        # IR資料スキーマ
+│   ├── cache_schemas.py     # キャッシュスキーマ
+│   ├── query_schemas.py     # クエリスキーマ
+│   ├── llm_analysis.py      # LLM分析スキーマ
+│   └── document_filter.py   # 書類フィルタスキーマ
 ├── tools/         # LangChainツール群
 ├── workflows/     # LangGraphワークフロー
 ├── prompts/       # プロンプトテンプレート
 └── core/          # 設定、例外、ユーティリティ
+    ├── config.py          # アプリケーション設定
+    ├── exceptions.py      # カスタム例外
+    ├── logging.py         # ログ設定
+    ├── types.py           # 共通型定義
+    ├── doc_type_mapping.py # 書類種別コードマッピング
+    ├── download_path.py   # ダウンロードパス解決
+    ├── text_utils.py      # テキスト処理
+    └── progress.py        # プログレスバー表示
 
 tests/
 ├── unit/          # ユニットテスト
@@ -122,6 +157,10 @@ cra download --sec-code 72030 --limit 3
 cra markdown --doc-id S100VWVY
 cra query "トヨタの有報を分析して"
 cra chat
+
+# XBRL財務データ抽出
+cra xbrl --doc-id S100VWVY
+cra xbrl --file /path/to/xbrl.zip
 
 # IR資料取得
 cra ir-fetch --sec-code 72030 --category earnings --since 30
@@ -201,6 +240,7 @@ docs(api): APIドキュメントを更新
 
 詳細は `docs/core/` 配下を参照:
 
+- `api-reference.md` - APIリファレンス
 - `product-requirements.md` - プロダクト要求定義書
 - `functional-design.md` - 機能設計書
 - `architecture.md` - アーキテクチャ設計書

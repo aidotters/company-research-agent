@@ -4,7 +4,7 @@
 
 このドキュメントは、Company Research Agentプロジェクト内で使用される用語の定義を管理します。
 
-**更新日**: 2026-01-29
+**更新日**: 2026-03-04
 
 ---
 
@@ -460,13 +460,9 @@ ROA = 当期純利益 / 総資産 × 100 (%)
 
 **公式サイト**: https://github.com/kisetomo/edinet-xbrl
 
-**本プロジェクトでの用途**: XBRLファイルから財務データを抽出する基本ライブラリ。
+**本プロジェクトでの用途**: 当初採用予定だったが、iXBRL直接解析方式（BeautifulSoup + lxml）に変更されたため**不使用**。
 
-**バージョン**: 0.2+
-
-**選定理由**:
-- EDINET特化の設計
-- シンプルなAPI
+**備考**: `product-requirements.md` の受け入れ条件により「edinet-xbrlライブラリは不使用」と決定済み。
 
 ### BeautifulSoup
 
@@ -474,7 +470,7 @@ ROA = 当期純利益 / 総資産 × 100 (%)
 
 **公式サイト**: https://www.crummy.com/software/BeautifulSoup/
 
-**本プロジェクトでの用途**: edinet-xbrlで解析できない場合のフォールバック処理。
+**本プロジェクトでの用途**: iXBRL（インラインXBRL）の主たる解析エンジン。`xbrl_parser.py` でlxmlと組み合わせて使用する。
 
 **バージョン**: 4.12+
 
@@ -915,7 +911,7 @@ type ParseStrategy = Literal["auto", "pdfplumber", "pymupdf4llm", "yomitoku", "g
 
 **意味**: コマンドラインインターフェース
 
-**本プロジェクトでの使用**: Jupyter Notebookからの直接利用
+**本プロジェクトでの使用**: `cra` コマンドによるターミナルからの企業調査・書類取得操作
 
 ### ORM
 
@@ -966,12 +962,14 @@ type ParseStrategy = Literal["auto", "pdfplumber", "pymupdf4llm", "yomitoku", "g
 **定義**: システムを役割ごとに複数の層に分割し、上位層から下位層への一方向の依存関係を持たせる設計パターン。
 
 **本プロジェクトでの適用**:
-4層アーキテクチャを採用しています:
+5層アーキテクチャを採用しています:
 
 ```
 UIレイヤー (Jupyter Notebook / Streamlit / REST API)
     ↓
-サービスレイヤー (EDINETClient / XBRLParser / FinancialAnalyzer)
+サービスレイヤー (EDINETDocumentService / IRScraperService / FinancialAnalyzer)
+    ↓
+クライアントレイヤー (EDINETClient / XBRLParser / PDFParser)
     ↓
 リポジトリレイヤー (DocumentRepository / CompanyRepository)
     ↓
@@ -980,7 +978,8 @@ UIレイヤー (Jupyter Notebook / Streamlit / REST API)
 
 **依存関係のルール**:
 - UI → Service: OK
-- Service → Repository: OK
+- Service → Client: OK
+- Client → Repository: OK
 - Repository → Data: OK
 - 逆方向の依存: NG
 
@@ -1006,9 +1005,8 @@ UIレイヤー (Jupyter Notebook / Streamlit / REST API)
 **定義**: ビジネスロジックを実装する層。
 
 **本プロジェクトでの適用**:
-- `EDINETClient`: EDINET API連携
-- `XBRLParser`: XBRL解析
-- `PDFParser`: PDF解析
+- `EDINETDocumentService`: EDINET書類検索
+- `IRScraperService`: IR資料取得・要約
 - `FinancialAnalyzer`: 財務指標計算
 - `LLMAnalyzer`: LLM分析
 - `VectorSearchService`: ベクトル検索
@@ -1077,6 +1075,29 @@ UIレイヤー (Jupyter Notebook / Streamlit / REST API)
 - `scale`: スケール（千円、百万円等）
 
 **関連エンティティ**: [FinancialStatement](#financialstatement-財務諸表)
+
+> **注**: 上記はDB用のデータモデル定義。XBRL解析結果の `FinancialItem` dataclass（`schemas/xbrl_schemas.py`）については [XBRLParseResult](#xbrlparseresult) を参照。
+
+### XBRLParseResult (XBRL解析結果)
+
+**定義**: XBRLParser による解析結果を格納するデータクラス群。`schemas/xbrl_schemas.py` で定義。
+
+**構成**:
+- `XBRLParseResult`: 解析結果全体（doc_id, company_name, statements, strategy_used, warnings）
+- `FinancialStatementData`: 個別財務諸表データ（statement_type, items, is_consolidated, fiscal_year, accounting_standard）
+- `FinancialItem`: 財務項目（label, key, value, element_name）
+
+**関連用語**: [XBRL](#xbrl), [AccountingStandard](#accountingstandard-会計基準enum)
+
+### AccountingStandard (会計基準Enum)
+
+**定義**: 会計基準を表す列挙型。`parsers/xbrl_taxonomy.py` で定義。
+
+**値**:
+- `JGAAP` (`"jgaap"`): 日本基準
+- `IFRS` (`"ifrs"`): 国際財務報告基準
+
+**使用箇所**: `XBRLParser` が iXBRL の要素名から自動判定し、対応する要素名マッピングを選択する。
 
 ### FinancialIndicator (財務指標)
 
@@ -1266,6 +1287,8 @@ raise YomitokuError(
 ## 索引
 
 ### あ行
+- [IRスクレイピング](#irスクレイピング)
+- [IRテンプレート](#irテンプレート)
 - [営業利益率](#営業利益率)
 - [インラインXBRL](#インラインxbrl)
 
@@ -1295,6 +1318,7 @@ raise YomitokuError(
 - [臨時報告書](#臨時報告書)
 
 ### A-Z
+- [AccountingStandard](#accountingstandard-会計基準enum)
 - [API](#api)
 - [BeautifulSoup](#beautifulsoup)
 - [BS](#bs)
@@ -1306,12 +1330,14 @@ raise YomitokuError(
 - [EDINETコード](#edinetコード)
 - [edinet-xbrl](#edinet-xbrl)
 - [FastAPI](#fastapi)
+- [FinancialStatementData](#xbrlparseresult-xbrl解析結果)
 - [Gemini API](#gemini-api)
 - [GeminiAPIError](#geminiapieerror)
 - [GeminiClient](#geminiclient)
 - [httpx](#httpx)
 - [ImpactPoint](#impactpoint)
 - [IRDocument](#irdocument)
+- [IRScraperService](#irscraperservice)
 - [IRSummary](#irsummary)
 - [mypy](#mypy)
 - [ORM](#orm)
@@ -1337,12 +1363,13 @@ raise YomitokuError(
 - [uv](#uv)
 - [WSL2](#wsl2)
 - [XBRL](#xbrl)
+- [XBRLParseResult](#xbrlparseresult)
 - [YOMITOKU](#yomitoku)
 - [YomitokuError](#yomitokuerror)
 
 ---
 
 **作成日**: 2026年1月16日
-**更新日**: 2026年1月29日
-**バージョン**: 1.1
-**ステータス**: 実装完了（IR用語追加）
+**更新日**: 2026年3月4日
+**バージョン**: 1.2
+**ステータス**: 実装完了（XBRL解析用語追加）

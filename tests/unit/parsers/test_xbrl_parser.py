@@ -63,6 +63,19 @@ SAMPLE_IXBRL_JGAAP = dedent("""\
         contextRef="Prior1YearInstant" unitRef="JPY" decimals="0"
         scale="0">550,000,000</ix:nonFraction>
 
+    <!-- CF items -->
+    <ix:nonFraction name="jppfs_cor:NetCashProvidedByUsedInOperatingActivities"
+        contextRef="CurrentYearDuration" unitRef="JPY" decimals="0"
+        scale="0">800,000,000</ix:nonFraction>
+
+    <ix:nonFraction name="jppfs_cor:NetCashProvidedByUsedInInvestingActivities"
+        contextRef="CurrentYearDuration" unitRef="JPY" decimals="0"
+        scale="0" sign="-">200,000,000</ix:nonFraction>
+
+    <ix:nonFraction name="jppfs_cor:NetCashProvidedByUsedInFinancingActivities"
+        contextRef="CurrentYearDuration" unitRef="JPY" decimals="0"
+        scale="0" sign="-">100,000,000</ix:nonFraction>
+
     <!-- Non-consolidated data (should be excluded) -->
     <ix:nonFraction name="jppfs_cor:Assets"
         contextRef="CurrentYearInstant_NonConsolidatedMember" unitRef="JPY"
@@ -109,6 +122,18 @@ SAMPLE_IXBRL_IFRS = dedent("""\
     <ix:nonFraction name="jpigp_cor:ProfitLossAttributableToOwnersOfParentIFRS"
         contextRef="CurrentYearDuration" unitRef="JPY" decimals="-6"
         scale="6">4,765</ix:nonFraction>
+
+    <ix:nonFraction name="jpigp_cor:CashFlowsFromUsedInOperatingActivitiesIFRS"
+        contextRef="CurrentYearDuration" unitRef="JPY" decimals="-6"
+        scale="6">5,200</ix:nonFraction>
+
+    <ix:nonFraction name="jpigp_cor:CashFlowsFromUsedInInvestingActivitiesIFRS"
+        contextRef="CurrentYearDuration" unitRef="JPY" decimals="-6"
+        scale="6" sign="-">3,100</ix:nonFraction>
+
+    <ix:nonFraction name="jpigp_cor:CashFlowsFromUsedInFinancingActivitiesIFRS"
+        contextRef="CurrentYearDuration" unitRef="JPY" decimals="-6"
+        scale="6" sign="-">1,800</ix:nonFraction>
     </body>
     </html>
 """)
@@ -311,6 +336,23 @@ class TestParseJGAAP:
         result = parser.parse(jgaap_ixbrl_dir, doc_id="TEST001")
         assert result.company_name == "テスト株式会社"
 
+    def test_parse_cf_current_year(self, parser: XBRLParser, jgaap_ixbrl_dir: Path) -> None:
+        """Should extract CF items for current year."""
+        result = parser.parse(jgaap_ixbrl_dir, doc_id="TEST001")
+
+        cf_current = [
+            s
+            for s in result.statements
+            if s.statement_type == "cf" and s.fiscal_year == "CurrentYear"
+        ]
+        assert len(cf_current) == 1
+
+        stmt = cf_current[0]
+        items = {item.key: item for item in stmt.items}
+        assert items["operating_cf"].value == Decimal("800000000")
+        assert items["investing_cf"].value == Decimal("-200000000")
+        assert items["financing_cf"].value == Decimal("-100000000")
+
     def test_accounting_standard_detection_jgaap(
         self, parser: XBRLParser, jgaap_ixbrl_dir: Path
     ) -> None:
@@ -357,6 +399,25 @@ class TestParseIFRS:
         items = {item.key: item for item in pl[0].items}
         assert items["revenue"].value == Decimal("48037000000")
         assert items["operating_income"].value == Decimal("4796000000")
+
+    def test_parse_ifrs_cf(self, parser: XBRLParser, ifrs_ixbrl_dir: Path) -> None:
+        """Should extract IFRS CF items with scale."""
+        result = parser.parse(ifrs_ixbrl_dir, doc_id="TEST002")
+
+        cf = [
+            s
+            for s in result.statements
+            if s.statement_type == "cf" and s.fiscal_year == "CurrentYear"
+        ]
+        assert len(cf) == 1
+
+        items = {item.key: item for item in cf[0].items}
+        # 5,200 * 10^6 = 5,200,000,000
+        assert items["operating_cf"].value == Decimal("5200000000")
+        # -3,100 * 10^6 = -3,100,000,000
+        assert items["investing_cf"].value == Decimal("-3100000000")
+        # -1,800 * 10^6 = -1,800,000,000
+        assert items["financing_cf"].value == Decimal("-1800000000")
 
     def test_accounting_standard_detection_ifrs(
         self, parser: XBRLParser, ifrs_ixbrl_dir: Path

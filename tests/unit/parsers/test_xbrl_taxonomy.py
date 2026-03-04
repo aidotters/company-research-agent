@@ -3,6 +3,8 @@
 from company_research_agent.parsers.xbrl_taxonomy import (
     BS_ELEMENTS_IFRS,
     BS_ELEMENTS_JGAAP,
+    CF_ELEMENTS_IFRS,
+    CF_ELEMENTS_JGAAP,
     ELEMENT_LABELS,
     PL_ELEMENTS_IFRS,
     PL_ELEMENTS_JGAAP,
@@ -62,6 +64,57 @@ class TestPLElementsJGAAP:
         assert len(PL_ELEMENTS_JGAAP["revenue"]) >= 2
 
 
+class TestCFElementsJGAAP:
+    """Tests for JGAAP CF element mappings."""
+
+    def test_has_operating_cf(self) -> None:
+        """CF should have operating_cf mapping."""
+        assert "operating_cf" in CF_ELEMENTS_JGAAP
+        assert (
+            "jppfs_cor:NetCashProvidedByUsedInOperatingActivities"
+            in CF_ELEMENTS_JGAAP["operating_cf"]
+        )
+
+    def test_has_investing_cf(self) -> None:
+        """CF should have investing_cf mapping."""
+        assert "investing_cf" in CF_ELEMENTS_JGAAP
+        assert (
+            "jppfs_cor:NetCashProvidedByUsedInInvestingActivities"
+            in CF_ELEMENTS_JGAAP["investing_cf"]
+        )
+
+    def test_has_financing_cf(self) -> None:
+        """CF should have financing_cf mapping."""
+        assert "financing_cf" in CF_ELEMENTS_JGAAP
+        assert (
+            "jppfs_cor:NetCashProvidedByUsedInFinancingActivities"
+            in CF_ELEMENTS_JGAAP["financing_cf"]
+        )
+
+    def test_all_elements_have_candidates(self) -> None:
+        """All CF elements should have at least one candidate."""
+        for key, candidates in CF_ELEMENTS_JGAAP.items():
+            assert len(candidates) >= 1, f"{key} has no candidates"
+
+
+class TestCFElementsIFRS:
+    """Tests for IFRS CF element mappings."""
+
+    def test_has_all_cf_elements(self) -> None:
+        """IFRS CF should have all 3 required elements."""
+        required = ["operating_cf", "investing_cf", "financing_cf"]
+        for key in required:
+            assert key in CF_ELEMENTS_IFRS, f"Missing IFRS CF element: {key}"
+
+    def test_ifrs_cf_elements_contain_ifrs_keyword(self) -> None:
+        """IFRS CF element names should contain IFRS-related namespace."""
+        for key, candidates in CF_ELEMENTS_IFRS.items():
+            for candidate in candidates:
+                assert "jpigp_cor:" in candidate, (
+                    f"{key}: {candidate} doesn't contain IFRS namespace"
+                )
+
+
 class TestIFRSElements:
     """Tests for IFRS element mappings."""
 
@@ -92,7 +145,11 @@ class TestElementLabels:
 
     def test_all_keys_have_labels(self) -> None:
         """All element keys should have Japanese labels."""
-        all_keys = set(BS_ELEMENTS_JGAAP.keys()) | set(PL_ELEMENTS_JGAAP.keys())
+        all_keys = (
+            set(BS_ELEMENTS_JGAAP.keys())
+            | set(PL_ELEMENTS_JGAAP.keys())
+            | set(CF_ELEMENTS_JGAAP.keys())
+        )
         for key in all_keys:
             assert key in ELEMENT_LABELS, f"Missing label for: {key}"
 
@@ -127,9 +184,19 @@ class TestGetElementsForStandard:
         result = get_elements_for_standard("pl", AccountingStandard.IFRS)
         assert result == PL_ELEMENTS_IFRS
 
+    def test_jgaap_cf(self) -> None:
+        """Should return JGAAP CF elements."""
+        result = get_elements_for_standard("cf", AccountingStandard.JGAAP)
+        assert result == CF_ELEMENTS_JGAAP
+
+    def test_ifrs_cf(self) -> None:
+        """Should return IFRS CF elements."""
+        result = get_elements_for_standard("cf", AccountingStandard.IFRS)
+        assert result == CF_ELEMENTS_IFRS
+
     def test_unknown_type_returns_empty(self) -> None:
         """Should return empty dict for unknown statement type."""
-        result = get_elements_for_standard("cf", AccountingStandard.JGAAP)
+        result = get_elements_for_standard("xx", AccountingStandard.JGAAP)
         assert result == {}
 
     def test_default_standard_is_jgaap(self) -> None:
