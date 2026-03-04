@@ -7,7 +7,7 @@
 | 技術 | バージョン | 選定理由 |
 |------|-----------|----------|
 | Python | 3.12+ | 型ヒント（PEP 604/612）の完全サポート、データ分析エコシステム、asyncioによる非同期処理 |
-| uv | 0.5+ | Rust製の高速パッケージマネージャ（pip比で10-100倍高速）、pyproject.tomlによる統一的な依存関係管理 |
+| uv | 0.9+ | Rust製の高速パッケージマネージャ（pip比で10-100倍高速）、pyproject.tomlによる統一的な依存関係管理 |
 
 ### フレームワーク・ライブラリ
 
@@ -17,8 +17,7 @@
 | SQLAlchemy | 2.0+ | ORM | 型安全なクエリビルダー、asyncio対応、PostgreSQL最適化 |
 | asyncpg | 0.30+ | PostgreSQL接続 | 高速な非同期PostgreSQLドライバー |
 | pandas | 2.2+ | データ処理 | 財務データの操作・変換、DataFrame形式での提供 |
-| edinet-xbrl | 0.2+ | XBRL解析（基本） | EDINET特化、シンプルなAPI |
-| beautifulsoup4 | 4.12+ | XBRL解析（フォールバック） | 柔軟なXML/HTML解析、名前空間対応 |
+| beautifulsoup4 | 4.12+ | iXBRL解析 | 柔軟なXML/HTML解析、名前空間対応 |
 | lxml | 5.0+ | XML解析 | 高速なXMLパーサー、XPath対応 |
 | httpx | 0.28+ | HTTP通信 | 非同期対応、リトライ機能、モダンなAPI |
 | tenacity | 9.0+ | リトライ処理 | 柔軟なリトライロジック、指数バックオフ |
@@ -106,7 +105,7 @@
 ```
 
 **Dockerイメージ構成**:
-- **ベースイメージ**: `python:3.11-slim`（軽量、セキュリティ更新が頻繁）
+- **ベースイメージ**: `python:3.12-slim`（軽量、セキュリティ更新が頻繁）
 - **マルチステージビルド**: 開発用と本番用を分離
 - **ボリューム**: データディレクトリは永続化（ホストマウント）
 
@@ -126,8 +125,10 @@
 ├─────────────────────────────────────────────────────────┤
 │   サービスレイヤー                                        │
 │   ├─ EDINETDocumentService（書類検索）✅ 実装済          │
+│   ├─ LocalCacheService（ダウンロード済み書類キャッシュ）✅│
 │   ├─ EDINETClient（EDINET API連携）✅ 実装済            │
 │   ├─ EDINETCodeListClient（企業検索）✅ 実装済          │
+│   ├─ GeminiClient（Gemini API画像解析）✅ 実装済        │
 │   ├─ IRScraperService（IR資料取得）✅ 実装済            │
 │   │   ├─ BaseIRScraper（Playwright基盤）               │
 │   │   ├─ TemplateLoader（YAMLテンプレート）            │
@@ -822,7 +823,7 @@ async def test_e2e_financial_analysis():
 - **最小メモリ**: 8GB（推奨16GB）
 - **必要ディスク容量**: 200GB（データ保存領域含む）
 - **必要な外部依存**:
-  - Python 3.11+
+  - Python 3.12+
   - uv 0.5+
   - PostgreSQL 15+（Docker経由）
   - Docker / Docker Compose
@@ -868,8 +869,7 @@ dependencies = [
     "pydantic>=2.10.0,<3.0.0",
     "httpx>=0.28.0,<1.0.0",
 
-    # XBRL解析: 固定（破壊的変更のリスク）
-    "edinet-xbrl==0.2.0",
+    # XBRL解析: BeautifulSoup + lxml による iXBRL 直接解析
     "beautifulsoup4>=4.12.0,<5.0.0",
     "lxml>=5.0.0,<6.0.0",
 
@@ -909,8 +909,7 @@ dev = [
 | fastapi | REST API | 範囲指定（>=0.115,<1.0） |
 | sqlalchemy | ORM | 範囲指定（>=2.0,<3.0） |
 | pandas | データ処理 | 範囲指定（>=2.2,<3.0） |
-| edinet-xbrl | XBRL解析 | 固定（==0.2.0） |
-| beautifulsoup4 | XML解析 | 範囲指定（>=4.12,<5.0） |
+| beautifulsoup4 | iXBRL解析 | 範囲指定（>=4.12,<5.0） |
 | httpx | HTTP通信 | 範囲指定（>=0.28,<1.0） |
 | pdfplumber | PDF基本解析 | 範囲指定（>=0.11,<1.0） |
 | pymupdf4llm | PDFマークダウン変換 | 最新許可（>=0.0.17） |

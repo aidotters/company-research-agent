@@ -15,6 +15,7 @@ src/company_research_agent/
 ├── clients/       # 外部APIクライアント
 │   ├── edinet_client.py        # EDINET API
 │   ├── edinet_code_list_client.py # 企業コードリスト
+│   ├── gemini_client.py        # Gemini API（画像解析等）
 │   ├── vision_client.py        # ビジョンLLM
 │   └── ir_scraper/             # IRスクレイピング
 │       ├── base.py             # Playwright基盤
@@ -22,13 +23,20 @@ src/company_research_agent/
 │       ├── template_generator.py # LLMテンプレート生成
 │       └── llm_explorer.py     # LLM IRページ探索
 ├── parsers/       # XBRL/PDF解析
+│   ├── xbrl_parser.py       # iXBRL解析 (BeautifulSoup/lxml)
+│   ├── xbrl_taxonomy.py     # 会計基準別要素名マッピング
+│   └── pdf_parser.py        # PDF解析（3戦略フォールバック）
 ├── services/      # ビジネスロジック
 │   ├── edinet_document_service.py # EDINET書類検索
 │   ├── local_cache_service.py     # ローカルキャッシュ
 │   └── ir_scraper_service.py      # IR資料取得・要約
 ├── repositories/  # データアクセス
 ├── models/        # SQLAlchemyモデル
-├── schemas/       # Pydanticスキーマ
+├── schemas/       # Pydantic/dataclassスキーマ
+│   ├── edinet_schemas.py    # EDINET APIスキーマ
+│   ├── xbrl_schemas.py      # XBRL解析結果スキーマ
+│   ├── ir_schemas.py        # IR資料スキーマ
+│   └── cache_schemas.py     # キャッシュスキーマ
 ├── llm/           # LLMプロバイダー抽象化
 ├── observability/ # オブザーバビリティ (Langfuse統合)
 ├── orchestrator/  # 自然言語検索オーケストレーター
@@ -109,25 +117,31 @@ flowchart LR
     subgraph Input
         EDINET[EDINET API]
         PDF[PDF Files]
+        XBRL[XBRL/iXBRL Files]
     end
 
     subgraph Processing
         CLIENT[EDINETClient]
         PARSER[PDFParser]
+        XBRL_PARSER[XBRLParser]
         LLM[LLM Provider]
     end
 
     subgraph Output
         MD[Markdown]
         DATA[Structured Data]
+        FIN[Financial Data]
     end
 
     EDINET --> CLIENT
     CLIENT --> PDF
+    CLIENT --> XBRL
     PDF --> PARSER
     PARSER --> LLM
     LLM --> MD
     PARSER --> DATA
+    XBRL --> XBRL_PARSER
+    XBRL_PARSER --> FIN
 ```
 
 ### LangGraph ワークフロー
@@ -269,7 +283,7 @@ graph TD
 | 2 | PDF解析 | ✅ 完了 | pymupdf4llm/yomitoku/Geminiによるマルチ戦略解析 |
 | 3 | LLM分析 | ✅ 完了 | LangGraphワークフローによる並列分析パイプライン |
 | 3.5 | 自然言語検索 | ✅ 完了 | ReActエージェントによるクエリ処理 |
-| 4 | XBRL解析 | 🔄 進行中 | 財務三表の主要項目抽出（edinet-xbrl） |
+| 4 | XBRL解析 | ✅ 完了 | 財務三表の主要項目抽出（BeautifulSoup/lxml） |
 | 5 | 統合・検証 | ⏳ 計画中 | 10社テストデータでの検証、PostgreSQL保存 |
 | 6 | 機能拡充 | ⏳ 計画中 | 財務指標計算、日次バッチ処理 |
 | P1 | IR資料取得 | ✅ 完了 | 企業IRページスクレイピング、PDF要約 |
@@ -285,10 +299,11 @@ graph TD
 
 ### 現在の実装状況
 
-フェーズ3.5およびP1（IR資料取得）まで完了し、以下の機能が利用可能です：
+フェーズ4およびP1（IR資料取得）まで完了し、以下の機能が利用可能です：
 
 - **情報収集**: EDINET APIからの書類検索・ダウンロード
 - **PDF解析**: 段階的戦略による効率的なマークダウン変換
+- **XBRL解析**: iXBRLからBS/PL/CFの主要項目を自動抽出（JGAAP/IFRS対応）
 - **LLM分析**: 事業要約、リスク抽出、財務分析、前期比較
 - **自然言語クエリ**: 「トヨタの有報を分析して」のような自然文での操作
 - **IR資料取得**: 企業IRページからの決算資料・ニュースの自動取得・要約
@@ -300,14 +315,14 @@ graph TD
 | cli/ | ✅ | CLIツール（cra コマンド、IR含む） |
 | clients/ | ✅ | EDINET/Vision/IRスクレイピング |
 | clients/ir_scraper/ | ✅ | IRページスクレイピング（Playwright） |
-| parsers/ | ✅ | PDF解析（3戦略フォールバック） |
+| parsers/ | ✅ | PDF解析（3戦略フォールバック）、XBRL解析（JGAAP/IFRS） |
 | services/ | ✅ | ドキュメント検索・キャッシュ・IR取得 |
 | tools/ | ✅ | LangChainツール（9種、IR含む） |
 | llm/ | ✅ | OpenAI/Google/Anthropic/Ollama対応 |
 | observability/ | ✅ | Langfuse統合（LLMトレース・分析） |
 | workflows/ | ✅ | LangGraph並列分析ワークフロー |
 | orchestrator/ | ✅ | ReActエージェント（IRツール統合） |
-| schemas/ | ✅ | Pydanticスキーマ（IR含む） |
+| schemas/ | ✅ | Pydantic/dataclassスキーマ（IR、XBRL含む） |
 | prompts/ | ✅ | LLMプロンプト（IR要約含む） |
 | core/ | ✅ | 基盤機能 |
 | api/ | ⏳ | REST API（計画中） |
@@ -362,6 +377,10 @@ cra query "トヨタの有報を分析して"
 # 対話モード
 cra chat
 
+# XBRL財務データ抽出
+cra xbrl --doc-id S100VWVY
+cra xbrl --file /path/to/xbrl.zip
+
 # IR資料取得
 cra ir-fetch --sec-code 72030 --category earnings --since 30
 cra ir-fetch --url "https://example.com/ir" --force
@@ -398,6 +417,7 @@ LOG_LEVEL=DEBUG cra list --sec-code 72030
 | `cache` | ダウンロード済み書類の管理 |
 | `ir-fetch` | IR資料取得・ダウンロード・要約 |
 | `ir-template` | IRスクレイピングテンプレート管理 |
+| `xbrl` | XBRL財務データ抽出・表示 |
 
 ### 書類種別コード
 

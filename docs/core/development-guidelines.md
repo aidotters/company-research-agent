@@ -127,7 +127,7 @@ financial_indicators = {
 ```toml
 [tool.ruff]
 line-length = 100
-target-version = "py311"
+target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B", "SIM"]
@@ -234,7 +234,7 @@ disallow_incomplete_defs = true
 check_untyped_defs = true
 
 [[tool.mypy.overrides]]
-module = ["edinet_xbrl.*", "yomitoku.*"]
+module = ["yomitoku.*"]
 ignore_missing_imports = true
 ```
 
@@ -611,6 +611,7 @@ main                          # 本番リリース可能な状態
 | `pdf` | PDF解析 |
 | `financial` | 財務分析 |
 | `db` | データベース |
+| `ir` | IRスクレイピング・テンプレート管理 |
 | `api` | REST API |
 | `ui` | Streamlit UI |
 
@@ -1277,6 +1278,6 @@ jobs:
 ---
 
 **作成日**: 2026年1月16日
-**更新日**: 2026年1月29日
-**バージョン**: 1.1
-**ステータス**: 実装完了
+**更新日**: 2026年3月4日
+**バージョン**: 1.2
+**ステータス**: 実装完了（XBRL解析・IR機能追加対応）
